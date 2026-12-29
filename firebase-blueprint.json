@@ -1,0 +1,171 @@
+{
+  "entities": {
+    "TeacherAd": {
+      "title": "TeacherAd",
+      "description": "A public teacher advertisement published and managed exclusively by the developer admin.",
+      "type": "object",
+      "properties": {
+        "teacherName": {
+          "type": "string",
+          "description": "Full display name of the teacher.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "subject": {
+          "type": "string",
+          "description": "Teaching subject chosen from a predefined list.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "level": {
+          "type": "string",
+          "description": "Academic level taught by the teacher.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "experienceYears": {
+          "type": "string",
+          "description": "Years of teaching experience chosen from a predefined list.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "nationality": {
+          "type": "string",
+          "description": "Nationality of the teacher chosen from a predefined list.",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "age": {
+          "type": "number",
+          "description": "Age of the teacher in years (22 to 70)."
+        },
+        "lessonType": {
+          "type": "string",
+          "description": "Lesson delivery mode.",
+          "enum": ["أونلاين", "حضوري", "أونلاين وحضوري"]
+        },
+        "phone": {
+          "type": "string",
+          "description": "Teacher public contact phone number for WhatsApp and calls.",
+          "minLength": 8,
+          "maxLength": 20,
+          "pattern": "^\\+?[0-9]{8,18}$"
+        },
+        "city": {
+          "type": "string",
+          "description": "Optional city for in-person lessons.",
+          "maxLength": 50
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional brief summary about teaching style or schedule.",
+          "maxLength": 280
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the admin who created the ad.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the ad was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the ad was last updated."
+        }
+      },
+      "required": [
+        "teacherName",
+        "subject",
+        "level",
+        "experienceYears",
+        "nationality",
+        "age",
+        "lessonType",
+        "phone",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Public developer contact details displayed when teachers tap Contact Developer.",
+      "type": "object",
+      "properties": {
+        "developerName": {
+          "type": "string",
+          "description": "Display name of the app developer/publisher.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "developerPhone": {
+          "type": "string",
+          "description": "Public WhatsApp/phone number for teachers requesting to publish an ad.",
+          "maxLength": 20,
+          "pattern": "^(\\+?[0-9]{8,18})?$"
+        },
+        "contactMessage": {
+          "type": "string",
+          "description": "Short message shown on the Contact Developer sheet.",
+          "maxLength": 240
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Firebase Auth UID of the admin who last updated settings.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when settings were last updated."
+        }
+      },
+      "required": [
+        "developerName",
+        "developerPhone",
+        "contactMessage",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Explicit admin UID allowlist document.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/teachers/{teacherId}": {
+      "schema": { "$ref": "#/entities/TeacherAd" },
+      "description": "Publicly readable teacher listings; writes restricted exclusively to verified admin."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "Public developer contact configuration at /settings/public; writes restricted to verified admin."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin allowlist records; no public read or client self-assignment."
+    }
+  }
+}

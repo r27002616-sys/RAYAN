@@ -1,0 +1,172 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && (
+        request.auth.token.email == 'r27002616@gmail.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints (Synchronized with firebase-blueprint.json) ---
+    function isValidPhone(phone) {
+      return phone is string
+        && phone.size() >= 8
+        && phone.size() <= 20
+        && phone.matches('^\\+?[0-9]{8,18}$');
+    }
+
+    function isValidOptionalPhone(phone) {
+      return phone is string
+        && phone.size() <= 20
+        && phone.matches('^(\\+?[0-9]{8,18})?$');
+    }
+
+    function isValidLessonType(val) {
+      return val is string && val in ['أونلاين', 'حضوري', 'أونلاين وحضوري'];
+    }
+
+    function isValidTeacherBase(data) {
+      return data.teacherName is string && data.teacherName.size() >= 2 && data.teacherName.size() <= 80
+        && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 60
+        && data.level is string && data.level.size() >= 2 && data.level.size() <= 60
+        && data.experienceYears is string && data.experienceYears.size() >= 1 && data.experienceYears.size() <= 40
+        && data.nationality is string && data.nationality.size() >= 2 && data.nationality.size() <= 40
+        && data.age is int && data.age >= 22 && data.age <= 70
+        && isValidLessonType(data.lessonType)
+        && isValidPhone(data.phone)
+        && (!('city' in data) || (data.city is string && data.city.size() <= 50))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 280))
+        && data.authorUid is string && isValidId(data.authorUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeacherCreate(data) {
+      return data.keys().hasAll([
+          'teacherName', 'subject', 'level', 'experienceYears',
+          'nationality', 'age', 'lessonType', 'phone',
+          'authorUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'teacherName', 'subject', 'level', 'experienceYears',
+          'nationality', 'age', 'lessonType', 'phone',
+          'city', 'notes', 'authorUid', 'createdAt', 'updatedAt'
+        ])
+        && isValidTeacherBase(data)
+        && data.authorUid == request.auth.uid
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidTeacherUpdate(data) {
+      return isValidTeacherBase(data)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll([
+          'developerName', 'developerPhone', 'contactMessage',
+          'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'developerName', 'developerPhone', 'contactMessage',
+          'updatedBy', 'updatedAt'
+        ])
+        && data.developerName is string && data.developerName.size() >= 1 && data.developerName.size() <= 60
+        && isValidOptionalPhone(data.developerPhone)
+        && data.contactMessage is string && data.contactMessage.size() <= 240
+        && data.updatedBy is string && isValidId(data.updatedBy) && data.updatedBy == request.auth.uid
+        && data.updatedAt == request.time;
+    }
+
+    // --- Collection: /teachers/{teacherId} ---
+    // Public teacher ad board: anyone may read/list ads; only verified developer admin may mutate.
+    match /teachers/{teacherId} {
+      allow get: if isValidId(teacherId);
+      allow list: if resource.data.lessonType in ['أونلاين', 'حضوري', 'أونلاين وحضوري'];
+
+      allow create: if isEmailVerified()
+        && isValidId(teacherId)
+        && isValidTeacherCreate(incoming())
+        && isAdmin();
+
+      allow update: if isEmailVerified()
+        && isValidId(teacherId)
+        && isValidTeacherUpdate(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'teacherName', 'subject', 'level', 'experienceYears',
+          'nationality', 'age', 'lessonType', 'phone',
+          'city', 'notes', 'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if isEmailVerified()
+        && isValidId(teacherId)
+        && isAdmin();
+    }
+
+    // --- Collection: /settings/{settingId} ---
+    // Public developer contact details for the "Contact Developer" button.
+    match /settings/{settingId} {
+      allow get: if settingId == 'public';
+      allow list: if false;
+
+      allow create: if isEmailVerified()
+        && settingId == 'public'
+        && isValidSettings(incoming())
+        && isAdmin();
+
+      allow update: if isEmailVerified()
+        && settingId == 'public'
+        && isValidSettings(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'developerName', 'developerPhone', 'contactMessage',
+          'updatedBy', 'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if false;
+    }
+
+    // --- Collection: /admins/{adminUid} ---
+    // Server/console-managed admin registry. No client self-elevation allowed.
+    match /admins/{adminUid} {
+      allow get: if isEmailVerified()
+        && isValidId(adminUid)
+        && request.auth.uid == adminUid;
+      allow list: if false;
+      allow write: if false;
+    }
+  }
+}

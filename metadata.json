@@ -1,0 +1,6 @@
+{
+  "name": "معلّمي - إعلانات المعلمين",
+  "description": "دليل عربي بسيط ونظيف لعرض إعلانات المعلمين الخصوصيين مع تصفية حسب المادة والجنسية ونوع الدرس وتواصل مباشر عبر واتساب ولوحة إدارة محمية للمطور.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
